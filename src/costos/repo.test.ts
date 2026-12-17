@@ -1,4 +1,3 @@
-import 'fake-indexeddb/auto';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { newId, openDB, type DB } from '../lib/db';
 import {
@@ -31,7 +30,6 @@ async function fresh(): Promise<DB> {
 
 afterEach(() => {
   open.splice(0).forEach((db) => db.close());
-  vi.useRealTimers();
 });
 
 const insumo = (nombre: string): Insumo => ({

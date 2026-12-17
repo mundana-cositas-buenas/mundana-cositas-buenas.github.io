@@ -1,4 +1,3 @@
-import 'fake-indexeddb/auto';
 import { afterEach, describe, expect, it } from 'vitest';
 import type { Insumo as InsumoCostos, PrecioHistorico } from '../costos/types';
 import { DB, DB_VERSION, idbRequest, MIGRATIONS, newId, openDB, type Registro } from './db';

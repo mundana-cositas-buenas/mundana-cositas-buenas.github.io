@@ -63,5 +63,13 @@ export default defineConfig({
   test: {
     environment: 'node',
     include: ['src/**/*.test.ts', 'test/**/*.test.ts'],
+    // Reuse workers across files. Per-test resets (fresh IndexedDB, real timers)
+    // live in test/setup.ts; mocks/stubs are restored by the options below.
+    // Module-level state is not reset: test files must not leave any behind.
+    isolate: false,
+    setupFiles: ['test/setup.ts'],
+    restoreMocks: true,
+    unstubGlobals: true,
+    unstubEnvs: true,
   },
 });
