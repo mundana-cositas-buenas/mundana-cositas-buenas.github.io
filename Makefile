@@ -40,4 +40,6 @@ dev:
 
 .PHONY: upgrade
 upgrade:
-	@python3 upgrade.py
+	@python3 upgrade.py --major
+	@rm -rf node_modules package-lock.json
+	@npm install

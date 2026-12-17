@@ -60,8 +60,8 @@ describe('dist/', () => {
   });
 
   it('references no external host at runtime', () => {
-    // Svelte's error messages link to its docs, and SVG/XML namespaces are identifiers, not requests.
-    const permitido = /^https?:\/\/(svelte\.dev\/e\/|www\.w3\.org\/)/;
+    // Svelte's error messages link to its docs and issue tracker, and SVG/XML namespaces are identifiers, not requests.
+    const permitido = /^https?:\/\/(svelte\.dev\/e\/|www\.w3\.org\/|github\.com\/sveltejs\/svelte,?$)/;
     const externos = archivos
       .filter((f) => /\.(html|js|css|webmanifest|svg)$/.test(f))
       .flatMap((f) => [...leer(f).matchAll(/https?:\/\/[^\s"'`)<>]+/g)].map((m) => `${f}: ${m[0]}`))
