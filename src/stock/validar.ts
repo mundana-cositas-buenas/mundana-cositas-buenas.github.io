@@ -2,13 +2,13 @@
 
 import { leerNumero, leerPesos, MONTO_INVALIDO, nombreRepetido, numeroEditable, type Errores, type Validado } from '../lib/campos';
 import { parsePesos, pesosEditable, type Centavos } from '../lib/money';
-import { rentabilidad } from './logic';
+import { esUnidadVenta, rentabilidad } from './logic';
 import { MEDIOS_PAGO, PLAZO_DEFAULT } from './proveedores';
-import type { Categoria, ComponentePromo, MedioPago, Movimiento, OperacionProveedor, Producto, Promo, Proveedor, TipoMovimiento, TipoOperacion, Venta } from './types';
+import type { Categoria, ComponentePromo, MedioPago, Movimiento, OperacionProveedor, Producto, Promo, Proveedor, TipoMovimiento, TipoOperacion, UnidadVenta, Venta } from './types';
 
 export interface ProductoForm {
   nombre: string;
-  unidad: string;
+  unidad: UnidadVenta;
   stockMinimo: string;
   costo: string;
   precioVenta: string;
@@ -37,7 +37,7 @@ export type DatosProducto = Omit<Producto, 'id' | 'actualizadoEn' | 'precioVenta
 
 export const productoVacio = (): ProductoForm => ({
   nombre: '',
-  unidad: '',
+  unidad: 'u',
   stockMinimo: '',
   costo: '',
   precioVenta: '',
@@ -60,8 +60,8 @@ export function productoFormDesde(p: Producto): ProductoForm {
 }
 
 /**
- * Empty unit means "u", empty minimum means 0, empty cost means none; the sale price is required
- * (zero allowed), and so are the supplier and the category.
+ * The unit is 'u' or 'kg' (sold by weight: minimum, cost and price are per kg). Empty minimum means 0,
+ * empty cost means none; the sale price is required (zero allowed), and so are the supplier and the category.
  */
 export function validarProducto(f: ProductoForm, otrosNombres: readonly string[] = []): Validado<DatosProducto, ProductoForm> {
   const errores: Errores<ProductoForm> = {};
@@ -76,10 +76,11 @@ export function validarProducto(f: ProductoForm, otrosNombres: readonly string[]
   if (!precio.ok) errores.precioVenta = precio.error;
   if (!f.proveedorId) errores.proveedorId = 'Elegí un proveedor';
   if (!f.categoriaId) errores.categoriaId = 'Elegí una categoría';
+  if (!esUnidadVenta(f.unidad)) errores.unidad = 'Elegí unidad o peso';
   if (Object.keys(errores).length || !minimo.ok || (costo && !costo.ok) || !precio.ok) return { ok: false, errores };
   const datos: DatosProducto = {
     nombre,
-    unidad: f.unidad.trim() || 'u',
+    unidad: f.unidad,
     stockMinimo: minimo.valor,
     precioVenta: precio.valor,
     activo: f.activo,

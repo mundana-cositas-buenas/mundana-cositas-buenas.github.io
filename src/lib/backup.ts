@@ -19,7 +19,8 @@ export const FORMATO = 'mundana-backup';
 // 6: adds categorias and categoriaId on products (older files are read with no categories).
 // 7: recipe lines drop mermaPct (older files are read without it, so their waste is ignored).
 // 8: adds empleados and turnos (older files are read with no employees).
-export const VERSION = 8;
+// 9: a product's unidad is 'u' or 'kg' instead of free text (older files are read with every product in 'u').
+export const VERSION = 9;
 
 /** Data stores, in dependency order. `meta` (e.g. the last backup date) is not exported. */
 export const STORES = [
@@ -239,7 +240,7 @@ function esquemaDe(store: StoreDatos, r: Record<string, unknown>): Esquema | str
       return {
         ...REGISTRO,
         nombre: texto,
-        unidad: texto,
+        unidad: unoDe('u', 'kg'),
         stockMinimo: noNegativo,
         costo: opcional(centavos),
         precioVenta: opcional(centavos),
@@ -355,6 +356,8 @@ export function leerBackup(contenido: string): Lectura {
   if ((v as number) < 6 && datos.categorias === undefined) datos.categorias = [];
   if ((v as number) < 8 && datos.empleados === undefined) datos.empleados = [];
   if ((v as number) < 8 && datos.turnos === undefined) datos.turnos = [];
+  // Products had a free-text unit: they are all sold by unit.
+  if ((v as number) < 9 && Array.isArray(datos.productos)) for (const p of datos.productos) if (esObjeto(p)) p.unidad = 'u';
   // Recipe lines no longer have a waste percentage: drop it so it doesn't get back into the database.
   if (Array.isArray(datos.recetaLineas)) for (const l of datos.recetaLineas) if (esObjeto(l)) delete l.mermaPct;
 

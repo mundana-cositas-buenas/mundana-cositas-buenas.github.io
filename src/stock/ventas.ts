@@ -5,6 +5,7 @@
 import { leerNumero, porNombre } from '../lib/campos';
 import type { Centavos } from '../lib/money';
 import { diaLocal } from '../lib/texto';
+import { gramosAKg, porPeso } from './logic';
 import { problemaPromo } from './promos';
 import type { Categoria, Movimiento, Producto, Promo, Venta } from './types';
 
@@ -78,13 +79,26 @@ export type LineaLeida =
   | { ok: true; linea: LineaEnCurso }
   | { ok: false; campo: 'producto' | 'cantidad'; error: string };
 
-/** A line to add from the picker: an active product with a sale price, and a positive quantity (empty = 1). */
+export const FALTA_PESO = 'Ingresá el peso en gramos';
+
+/**
+ * A line to add from the picker: an active product with a sale price, and a positive quantity:
+ * units (empty = 1), or for a product sold by weight the grams the scale shows (required), kept as kg.
+ */
 export function leerLinea(producto: Producto | undefined, productoTexto: string, cantidad: string): LineaLeida {
   if (!producto) {
     const error = productoTexto.trim() ? 'No hay un único producto activo con ese nombre' : 'Elegí un producto';
     return { ok: false, campo: 'producto', error };
   }
   if (producto.precioVenta === undefined) return { ok: false, campo: 'producto', error: SIN_PRECIO };
+  if (porPeso(producto)) {
+    if (!cantidad.trim()) return { ok: false, campo: 'cantidad', error: FALTA_PESO };
+    const g = leerNumero(cantidad, { mayorQue: 0 });
+    if (!g.ok) return { ok: false, campo: 'cantidad', error: `Peso: ${g.error}` };
+    const kg = gramosAKg(g.valor);
+    if (kg <= 0) return { ok: false, campo: 'cantidad', error: 'Peso: Debe ser mayor que 0' };
+    return { ok: true, linea: { producto, cantidad: kg } };
+  }
   const c = leerNumero(cantidad.trim() || '1', { mayorQue: 0 });
   if (!c.ok) return { ok: false, campo: 'cantidad', error: c.error };
   return { ok: true, linea: { producto, cantidad: c.valor } };

@@ -1,5 +1,21 @@
 import { describe, expect, it } from 'vitest';
-import { agruparPorCategoria, alertas, efecto, historial, nivel, rentabilidad, stockActual, stockPorProducto, valorInventario, valorStock } from './logic';
+import {
+  agruparPorCategoria,
+  alertas,
+  efecto,
+  esUnidadVenta,
+  formatCantidad,
+  gramosAKg,
+  historial,
+  nivel,
+  porPeso,
+  rentabilidad,
+  stockActual,
+  stockPorProducto,
+  UNIDADES_VENTA,
+  valorInventario,
+  valorStock,
+} from './logic';
 import type { Categoria, Movimiento, Producto, TipoMovimiento } from './types';
 
 let n = 0;
@@ -152,5 +168,27 @@ describe('agruparPorCategoria', () => {
   it('has no "without a category" group when every product has one', () => {
     expect(agruparPorCategoria([en('agua', 'b')], [cat('b', 'Bebidas')]).map((x) => x.categoria?.id)).toEqual(['b']);
     expect(agruparPorCategoria([], [cat('b', 'Bebidas')])).toEqual([]);
+  });
+});
+
+describe('unidad de venta', () => {
+  it('is by unit by default, or by weight', () => {
+    expect(UNIDADES_VENTA.map((u) => u.id)).toEqual(['u', 'kg']);
+    expect(['u', 'kg', 'frasco', '', undefined].map(esUnidadVenta)).toEqual([true, true, false, false, false]);
+    expect(porPeso({ unidad: 'kg' })).toBe(true);
+    expect(porPeso({ unidad: 'u' })).toBe(false);
+  });
+
+  it('shows quantities in the unit, up to grams', () => {
+    expect(formatCantidad(3, 'u')).toBe('3 u');
+    expect(formatCantidad(0.35, 'kg')).toBe('0,35 kg');
+    expect(formatCantidad(1234.5, 'kg')).toBe('1.234,5 kg');
+    expect(formatCantidad(0.0125, 'kg')).toBe('0,013 kg');
+  });
+
+  it('turns the grams of the scale into kg', () => {
+    expect(gramosAKg(350)).toBe(0.35);
+    expect(gramosAKg(1)).toBe(0.001);
+    expect(gramosAKg(0.1 + 0.2)).toBe(0.0003);
   });
 });

@@ -485,6 +485,26 @@ dialog.elegir .problema {
   font-size: 0.85em;
 }
 
+/* Asking for the grams of a product sold by weight, in place of the product buttons. */
+dialog.elegir form.peso {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 0.5rem;
+}
+
+dialog.elegir form.peso label {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+dialog.elegir form.peso .botones {
+  display: flex;
+  gap: 0.5rem;
+}
+
 dialog.elegir .pie {
   display: flex;
   justify-content: space-between;

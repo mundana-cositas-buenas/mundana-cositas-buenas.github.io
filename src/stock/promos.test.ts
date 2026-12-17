@@ -58,6 +58,8 @@ describe('promos', () => {
       'Incluye productos desactivados: Jugo, Ensalada',
     );
     expect(problemaPromo({ componentes: [] }, porId())).toBe('No tiene productos');
+    // Promos only take products sold by unit.
+    expect(problemaPromo(promo, porId(jugo, { ...ensalada, unidad: 'kg' }))).toBe('Incluye un producto que se vende por peso: Ensalada');
   });
 
   it('describes its components', () => {

@@ -91,6 +91,15 @@ export const MIGRATIONS: readonly Migration[] = [
     db.createObjectStore('empleados', { keyPath: 'id' });
     db.createObjectStore('turnos', { keyPath: 'id' }).createIndex('empleadoId', 'empleadoId');
   },
+  // A product's unit is no longer free text but 'u' or 'kg' (sold by weight): every existing one is 'u'.
+  (_db, tx) => {
+    tx.objectStore('productos').openCursor().onsuccess = (ev) => {
+      const c = (ev.target as IDBRequest<IDBCursorWithValue | null>).result;
+      if (!c) return;
+      if (c.value.unidad !== 'u') c.update({ ...c.value, unidad: 'u' });
+      c.continue();
+    };
+  },
 ];
 
 export const DB_VERSION = MIGRATIONS.length;

@@ -7,7 +7,7 @@ const p = (id: string, nombre: string, extra: Partial<Producto> = {}): Producto 
   id,
   actualizadoEn: '',
   nombre,
-  unidad: 'frasco',
+  unidad: 'u',
   stockMinimo: 2,
   activo: true,
   ...extra,
@@ -17,7 +17,7 @@ describe('csvProductos', () => {
   it('lists stock, minimum, cost, price, profit, stock value and status', () => {
     const csv = csvProductos(
       [
-        p('a', 'Miel', { costo: 150000, precioVenta: 250050, proveedorId: 'pv' }),
+        p('a', 'Miel', { unidad: 'kg', costo: 150000, precioVenta: 250050, proveedorId: 'pv' }),
         p('b', 'Dulce', { activo: false }),
         p('c', 'Té', { costo: 3000, precioVenta: 2000 }),
         p('d', 'Agua', { costo: 0, precioVenta: 500 }),
@@ -31,10 +31,10 @@ describe('csvProductos', () => {
     );
     expect(csv.slice(1).trimEnd().split('\r\n')).toEqual([
       'Producto;Proveedor;Unidad;Stock;Mínimo;Costo;Precio de venta;Ganancia;Margen %;Valor del stock;Activo;Estado',
-      'Miel;Apícola;frasco;1,5;2;1500,00;2500,50;1000,50;66,7;2250,00;Sí;Bajo el mínimo',
-      'Dulce;;frasco;0;2;;;;;;No;Sin stock',
-      'Té;;frasco;7;2;30,00;20,00;-10,00;-33,3;210,00;Sí;OK',
-      'Agua;;frasco;-2;2;0,00;5,00;5,00;;0,00;Sí;Sin stock',
+      'Miel;Apícola;kg;1,5;2;1500,00;2500,50;1000,50;66,7;2250,00;Sí;Bajo el mínimo',
+      'Dulce;;u;0;2;;;;;;No;Sin stock',
+      'Té;;u;7;2;30,00;20,00;-10,00;-33,3;210,00;Sí;OK',
+      'Agua;;u;-2;2;0,00;5,00;5,00;;0,00;Sí;Sin stock',
     ]);
   });
 });

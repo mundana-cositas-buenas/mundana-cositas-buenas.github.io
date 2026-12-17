@@ -1,7 +1,7 @@
 <script lang="ts">
   import type { DB } from '../lib/db';
   import { formatNumero, formatPesos } from '../lib/money';
-  import { historial, nivel, rentabilidad, stockActual, valorStock } from './logic';
+  import { formatCantidad, historial, nivel, porPeso, rentabilidad, stockActual, valorStock } from './logic';
   import MovimientoRapido from './MovimientoRapido.svelte';
   import MovimientosTabla from './MovimientosTabla.svelte';
   import { listarCategorias, listarProveedores, movimientosDe, obtenerProducto } from './repo';
@@ -19,6 +19,8 @@
   const estado = $derived(producto ? nivel(stock, producto.stockMinimo) : 'ok');
   const filas = $derived(historial(movimientos));
   const renta = $derived(producto && rentabilidad(producto));
+  // Cost and price of a product sold by weight are per kg.
+  const porKg = $derived(producto && porPeso(producto) ? ' /kg' : '');
   const valor = $derived(producto && valorStock(stock, producto.costo));
   const categoria = $derived(producto?.categoriaId ? categorias.find((c) => c.id === producto!.categoriaId) : undefined);
   const proveedor = $derived(producto?.proveedorId ? proveedores.find((p) => p.id === producto!.proveedorId) : undefined);
@@ -50,19 +52,21 @@
     <dd>{#if categoria}{categoria.nombre}{:else}<span class="aviso">Sin categoría</span>{/if}</dd>
     <dt>Proveedor</dt>
     <dd>{#if proveedor}<a href="#/proveedores/{proveedor.id}">{proveedor.nombre}</a>{:else}<span class="aviso">Sin proveedor</span>{/if}</dd>
+    <dt>Se vende por</dt>
+    <dd>{porPeso(producto) ? 'Peso (en la venta se ingresan los gramos)' : 'Unidad'}</dd>
     <dt>Stock</dt>
-    <dd class="fuerte {estado}">{formatNumero(stock)} {producto.unidad}</dd>
+    <dd class="fuerte {estado}">{formatCantidad(stock, producto.unidad)}</dd>
     <dt>Mínimo</dt>
-    <dd>{formatNumero(producto.stockMinimo)}</dd>
+    <dd>{formatCantidad(producto.stockMinimo, producto.unidad)}</dd>
     {#if producto.costo !== undefined}
       <dt>Costo</dt>
-      <dd>{formatPesos(producto.costo)}</dd>
+      <dd>{formatPesos(producto.costo)}{porKg}</dd>
     {/if}
     <dt>Precio de venta</dt>
-    <dd>{#if producto.precioVenta === undefined}<span class="aviso">Sin precio</span>{:else}{formatPesos(producto.precioVenta)}{/if}</dd>
+    <dd>{#if producto.precioVenta === undefined}<span class="aviso">Sin precio</span>{:else}{formatPesos(producto.precioVenta)}{porKg}{/if}</dd>
     {#if renta}
       <dt>Ganancia</dt>
-      <dd class:error={renta.ganancia < 0}>{formatPesos(renta.ganancia)}</dd>
+      <dd class:error={renta.ganancia < 0}>{formatPesos(renta.ganancia)}{porKg}</dd>
       {#if renta.margen !== undefined}
         <dt>Margen</dt>
         <dd class:error={renta.ganancia < 0}>{formatNumero(renta.margen, 1)} %</dd>

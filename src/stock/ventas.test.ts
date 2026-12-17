@@ -14,6 +14,7 @@ import {
   quedanNegativos,
   quitarLinea,
   SIN_PRECIO,
+  FALTA_PESO,
   totales,
   totalesDe,
   totalesEnCurso,
@@ -96,6 +97,34 @@ describe('leerLinea', () => {
     expect(leerLinea(undefined, 'ju', '1')).toMatchObject({ ok: false, campo: 'producto' });
     expect(leerLinea(producto('viejo'), 'viejo', '1')).toEqual({ ok: false, campo: 'producto', error: SIN_PRECIO });
     expect(leerLinea(producto('regalo', 0), 'regalo', '1').ok).toBe(true);
+  });
+
+  it('reads the grams of a product sold by weight as kg, and requires them', () => {
+    const queso: Producto = { ...producto('queso', 1000000), unidad: 'kg' };
+    expect(leerLinea(queso, 'queso', '350')).toEqual({ ok: true, linea: { producto: queso, cantidad: 0.35 } });
+    expect(leerLinea(queso, 'queso', '1.250')).toEqual({ ok: true, linea: { producto: queso, cantidad: 1.25 } });
+    expect(leerLinea(queso, 'queso', '12,5')).toEqual({ ok: true, linea: { producto: queso, cantidad: 0.0125 } });
+    expect(leerLinea(queso, 'queso', '')).toEqual({ ok: false, campo: 'cantidad', error: FALTA_PESO });
+    expect(leerLinea(queso, 'queso', '  ')).toEqual({ ok: false, campo: 'cantidad', error: FALTA_PESO });
+    expect(leerLinea(queso, 'queso', '0')).toMatchObject({ ok: false, campo: 'cantidad' });
+    expect(leerLinea(queso, 'queso', '-5')).toMatchObject({ ok: false, campo: 'cantidad' });
+    expect(leerLinea(queso, 'queso', 'x')).toMatchObject({ ok: false, campo: 'cantidad' });
+    // Under half a milligram rounds to nothing.
+    expect(leerLinea(queso, 'queso', '0,0001')).toMatchObject({ ok: false, campo: 'cantidad' });
+  });
+
+  it('prices a weighed line per kg, and two weighings of a product make one line', () => {
+    const queso: Producto = { ...producto('queso', 1000000), unidad: 'kg' };
+    const pesar = (g: string) => {
+      const r = leerLinea(queso, 'queso', g);
+      if (!r.ok) throw new Error(r.error);
+      return r.linea;
+    };
+    const l = agregarLinea(agregarLinea([], pesar('300')), pesar('200'));
+    expect(l).toEqual([{ producto: queso, cantidad: 0.5 }]);
+    expect(totalesEnCurso(l, 0).total).toBe(500000);
+    expect(totalesEnCurso([pesar('350')], 0).total).toBe(350000);
+    expect(totalesEnCurso([pesar('333')], 0).total).toBe(333000);
   });
 });
 

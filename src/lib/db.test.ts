@@ -53,6 +53,24 @@ describe('openDB', () => {
     expect([...turnos.indexNames]).toEqual(['empleadoId']);
   });
 
+  it('v10 turns every free-text product unit into "u" and keeps the rest', async () => {
+    const name = `v10-${n++}`;
+    const viejo = await openDB(name, MIGRATIONS.slice(0, 9));
+    const base = { actualizadoEn: '', stockMinimo: 2, activo: true, proveedorId: 'pv', categoriaId: 'c' };
+    await viejo.put('productos', { id: 'p1', nombre: 'Miel', unidad: 'frasco', ...base });
+    await viejo.put('productos', { id: 'p2', nombre: 'Queso', unidad: 'kg', ...base });
+    await viejo.put('productos', { id: 'p3', nombre: 'Vino', unidad: 'u', ...base });
+    viejo.close();
+    const db = await openDB(name);
+    expect(db.version).toBe(DB_VERSION);
+    const productos = (await db.list('productos')).sort((a, b) => a.id.localeCompare(b.id));
+    expect(productos).toEqual(
+      ['Miel', 'Queso', 'Vino'].map((nombre, i) => ({ id: `p${i + 1}`, nombre, unidad: 'u', ...base, actualizadoEn: expect.any(String) })),
+    );
+    expect(await db.listBy('productos', 'categoriaId', 'c')).toHaveLength(3);
+    db.close();
+  });
+
   it('v9 adds employees and shifts and keeps the existing data', async () => {
     const name = `v9-${n++}`;
     const viejo = await openDB(name, MIGRATIONS.slice(0, 8));

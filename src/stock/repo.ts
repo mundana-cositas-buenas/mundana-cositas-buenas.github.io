@@ -20,8 +20,25 @@ export function obtenerProducto(db: DB, id: string): Promise<Producto | undefine
   return db.get<Producto>('productos', id);
 }
 
+export class PesoEnPromos extends Error {
+  constructor(readonly promos: readonly string[]) {
+    super(
+      `No se puede vender por peso: está en ${promos.length === 1 ? 'la promo' : 'las promos'} ${promos.map((n) => `"${n}"`).join(', ')}, ` +
+        'y las promos solo llevan productos por unidad. Sacalo de la promo primero.',
+    );
+  }
+}
+
+/** Stores a product (stamping `actualizadoEn`); throws PesoEnPromos if it is sold by weight and in a promo. */
 export async function guardarProducto(db: DB, p: Producto): Promise<Producto> {
-  const r = await db.put('productos', p);
+  const r: Producto = { ...p, actualizadoEn: new Date().toISOString() };
+  await db.tx(['productos', 'promos'], 'readwrite', async (tx) => {
+    if (r.unidad === 'kg') {
+      const promos = nombresConProducto(await req<Promo[]>(tx.objectStore('promos').getAll()), r.id).sort();
+      if (promos.length) throw new PesoEnPromos(promos);
+    }
+    await req(tx.objectStore('productos').put(r));
+  });
   avisar();
   return r;
 }
@@ -208,6 +225,7 @@ export async function registrarVenta(
         const p = await req<Producto | undefined>(tx.objectStore('productos').get(c.productoId));
         if (!p) throw new Error(`La promo "${promo.nombre}" incluye un producto que ya no existe`);
         if (!p.activo) throw new Error(`La promo "${promo.nombre}" incluye un producto desactivado: ${p.nombre}`);
+        if (p.unidad === 'kg') throw new Error(`La promo "${promo.nombre}" incluye un producto que se vende por peso: ${p.nombre}`);
         movs.push({
           id: newId(),
           actualizadoEn: ahora,
@@ -314,12 +332,14 @@ export function obtenerPromo(db: DB, id: string): Promise<Promo | undefined> {
   return db.get<Promo>('promos', id);
 }
 
-/** Stores a promo (stamping `actualizadoEn`); fails if one of its products doesn't exist. */
+/** Stores a promo (stamping `actualizadoEn`); fails if one of its products doesn't exist or is sold by weight. */
 export async function guardarPromo(db: DB, p: Promo): Promise<Promo> {
   const r: Promo = { ...p, actualizadoEn: new Date().toISOString() };
   await db.tx(['productos', 'promos'], 'readwrite', async (tx) => {
     for (const c of r.componentes) {
-      if (!(await req(tx.objectStore('productos').count(c.productoId)))) throw new Error('Uno de los productos de la promo ya no existe');
+      const producto = await req<Producto | undefined>(tx.objectStore('productos').get(c.productoId));
+      if (!producto) throw new Error('Uno de los productos de la promo ya no existe');
+      if (producto.unidad === 'kg') throw new Error(`"${producto.nombre}" se vende por peso: las promos solo llevan productos por unidad`);
     }
     await req(tx.objectStore('promos').put(r));
   });

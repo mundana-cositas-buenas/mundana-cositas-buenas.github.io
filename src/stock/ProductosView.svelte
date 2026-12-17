@@ -4,12 +4,13 @@
   import { newId, type DB } from '../lib/db';
   import { formatNumero, formatPesos } from '../lib/money';
   import { coincide } from '../lib/texto';
-  import { agruparPorCategoria, nivel, valorInventario } from './logic';
+  import { agruparPorCategoria, formatCantidad, nivel, UNIDADES_VENTA, valorInventario } from './logic';
   import ProductoFila from './ProductoFila.svelte';
   import {
     borrarProducto,
     contarMovimientos,
     guardarProducto,
+    PesoEnPromos,
     listarCategorias,
     listarProductos,
     listarProveedores,
@@ -76,6 +77,20 @@
   }
 
   async function actualizar(orig: Producto, datos: DatosProducto) {
+    // Fail before asking: a product in a promo can't go by weight (guardarProducto checks it again).
+    if (datos.unidad === 'kg' && orig.unidad !== 'kg') {
+      const promos = await promosConProducto(db, orig.id);
+      if (promos.length) throw new PesoEnPromos(promos.sort());
+    }
+    // Past movements keep their numbers: changing the unit reinterprets them in the new one.
+    if (datos.unidad !== orig.unidad && (await contarMovimientos(db, orig.id))) {
+      const s = stockDe(orig);
+      const aviso =
+        `"${orig.nombre}" ya tiene movimientos: el stock actual (${formatCantidad(s, orig.unidad)}) pasa a leerse como ` +
+        `${formatCantidad(s, datos.unidad)}, y su mínimo, costo y precio pasan a ser ${datos.unidad === 'kg' ? 'por kg' : 'por unidad'}.\n` +
+        'Si el stock no es correcto, cargá un ajuste. Las ventas ya registradas no cambian.\n\n¿Cambiar la unidad?';
+      if (!confirm(aviso)) return;
+    }
     // Replace, not merge: an emptied cost must disappear.
     const p = await guardarProducto(db, { ...datos, id: orig.id, actualizadoEn: orig.actualizadoEn });
     productos = productos.map((x) => (x.id === p.id ? p : x)).sort(porNombre);
@@ -148,7 +163,7 @@
     <tr>
       <th>Nombre</th>
       <th>Proveedor</th>
-      <th>Unidad</th>
+      <th>Se vende por</th>
       <th class="num">Stock</th>
       <th class="num">Mínimo</th>
       <th class="num">Costo</th>
@@ -192,9 +207,9 @@
           <tr class={n} class:inactivo={!p.activo} ondblclick={() => (editando = p.id)}>
             <td><a href="#/stock/producto/{p.id}">{p.nombre}</a></td>
             <td>{#if prov}<a href="#/proveedores/{prov.id}">{prov.nombre}</a>{:else}<span class="aviso">Sin proveedor</span>{/if}</td>
-            <td>{p.unidad}</td>
+            <td>{UNIDADES_VENTA.find((u) => u.id === p.unidad)?.nombre ?? p.unidad}</td>
             <td class="num fuerte" title={n === 'agotado' ? 'Sin stock' : n === 'bajo' ? 'Bajo el mínimo' : undefined}>
-              {formatNumero(stockDe(p))}
+              {formatCantidad(stockDe(p), p.unidad)}
             </td>
             <td class="num">{formatNumero(p.stockMinimo)}</td>
             <td class="num">{p.costo === undefined ? '' : formatPesos(p.costo)}</td>

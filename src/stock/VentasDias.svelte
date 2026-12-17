@@ -2,6 +2,7 @@
   import type { DB } from '../lib/db';
   import { formatNumero, formatPesos } from '../lib/money';
   import { diaLocal, formatFechaHora, formatHora } from '../lib/texto';
+  import { formatCantidad } from './logic';
   import { anularVenta, borrarVenta } from './repo';
   import type { Categoria, Producto } from './types';
   import { nombreEnVenta } from './promos';
@@ -37,14 +38,18 @@
     abiertos = s;
   }
 
-  /** "Ensalada × 1, Jugo × 2, Promo: Combo × 1": products by name, then promos (their components aren't listed). */
+  /** "Ensalada × 1, Queso × 0,35 kg, Promo: Combo × 1": products by name, then promos (their components aren't listed). */
   function detalle(v: VentaConLineas): string {
     const porNombre = (a: { nombre: string }, b: { nombre: string }) => a.nombre.localeCompare(b.nombre, 'es', { sensitivity: 'base' });
     const sueltos = lineasSueltas(v)
-      .map((m) => ({ nombre: porId.get(m.productoId)?.nombre ?? '(borrado)', cantidad: m.cantidad }))
+      .map((m) => {
+        const p = porId.get(m.productoId);
+        const cantidad = p?.unidad === 'kg' ? formatCantidad(m.cantidad, 'kg') : formatNumero(m.cantidad);
+        return { nombre: p?.nombre ?? '(borrado)', cantidad };
+      })
       .sort(porNombre);
-    const promos = (v.venta.promos ?? []).map((p) => ({ nombre: nombreEnVenta(p), cantidad: p.cantidad })).sort(porNombre);
-    return [...sueltos, ...promos].map((l) => `${l.nombre} × ${formatNumero(l.cantidad)}`).join(', ');
+    const promos = (v.venta.promos ?? []).map((p) => ({ nombre: nombreEnVenta(p), cantidad: formatNumero(p.cantidad) })).sort(porNombre);
+    return [...sueltos, ...promos].map((l) => `${l.nombre} × ${l.cantidad}`).join(', ');
   }
 
   async function anular(v: VentaConLineas) {

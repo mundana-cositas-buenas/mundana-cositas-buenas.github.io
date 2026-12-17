@@ -1,10 +1,26 @@
 // Stock math: pure functions. Current stock is never stored, it is the sum of the movements.
 
-import type { Centavos } from '../lib/money';
-import type { Categoria, Movimiento, Producto } from './types';
+import { formatNumero, type Centavos } from '../lib/money';
+import type { Categoria, Movimiento, Producto, UnidadVenta } from './types';
 
 // Quantities can be decimal (kg); round sums so 0.1 + 0.2 shows as 0.3.
 const redondear = (n: number) => Math.round(n * 1e6) / 1e6;
+
+/** The units a product can be sold by, in the order the product form offers them (the first is the default). */
+export const UNIDADES_VENTA: readonly { id: UnidadVenta; nombre: string }[] = [
+  { id: 'u', nombre: 'Unidad' },
+  { id: 'kg', nombre: 'Peso (kg)' },
+];
+
+export const esUnidadVenta = (v: unknown): v is UnidadVenta => UNIDADES_VENTA.some((u) => u.id === v);
+
+export const porPeso = (p: Pick<Producto, 'unidad'>) => p.unidad === 'kg';
+
+/** "3 u", "0,35 kg": a quantity in the product's unit, up to grams. */
+export const formatCantidad = (cantidad: number, unidad: UnidadVenta) => `${formatNumero(cantidad)} ${unidad}`;
+
+/** A weight typed in grams (what the scale shows), as the kg the stock is kept in. */
+export const gramosAKg = (gramos: number) => redondear(gramos / 1000);
 
 /** Signed effect of a movement on the stock; 0 if voided. */
 export function efecto(m: Pick<Movimiento, 'tipo' | 'cantidad' | 'anuladoEn'>): number {

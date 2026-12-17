@@ -61,7 +61,7 @@ const lineaInsumo: LineaInsumo = {
   unidad: 'g',
 };
 const lineaFija: LineaCostoFijo = { id: 'l2', actualizadoEn: T, recetaId: 'r1', orden: 1, tipo: 'costoFijo', descripcion: 'Gas', monto: 5000 };
-const producto: Producto = { id: 'p1', actualizadoEn: T, nombre: 'Miel', unidad: 'frasco', stockMinimo: 2, costo: 120000, activo: true, proveedorId: 'pv1', categoriaId: 'c1' };
+const producto: Producto = { id: 'p1', actualizadoEn: T, nombre: 'Miel', unidad: 'u', stockMinimo: 2, costo: 120000, activo: true, proveedorId: 'pv1', categoriaId: 'c1' };
 const categoria: Categoria = { id: 'c1', actualizadoEn: T, nombre: 'Almacén' };
 const proveedor: Proveedor = { id: 'pv1', actualizadoEn: T, nombre: 'Apícola Sur', plazoDias: 15, activo: true, telefono: '099 123 456', rut: '21', cuenta: '001-2' };
 const operaciones: OperacionProveedor[] = [
@@ -412,6 +412,23 @@ describe('leerBackup', () => {
     // From version 8 on the lists are required.
     expect(errores(json((b) => delete b.datos.empleados))).toContain('Empleados: falta la lista.');
     expect(errores(json((b) => delete b.datos.turnos))).toContain('Turnos de empleados: falta la lista.');
+  });
+
+  it('upgrades version 8 files, whose products had a free-text unit', () => {
+    const r = leerBackup(
+      json((b) => {
+        b.version = 8;
+        b.datos.productos[0].unidad = 'frasco';
+        b.datos.productos.push({ ...b.datos.productos[0], id: 'p2', nombre: 'Queso', unidad: 'kg' });
+      }),
+    );
+    expect(r.ok && r.backup.version).toBe(VERSION);
+    // Every product is sold by unit, even one that said "kg": the user switches them by hand.
+    expect(r.ok && r.backup.datos.productos.map((p) => p.unidad)).toEqual(['u', 'u']);
+    // From version 9 on the unit is 'u' or 'kg'.
+    expect(errores(json((b) => (b.datos.productos[0].unidad = 'kg')))).toEqual([]);
+    expect(errores(json((b) => (b.datos.productos[0].unidad = 'frasco')))).toEqual(['Productos, registro 1: "unidad" falta o es inválido.']);
+    expect(errores(json((b) => delete b.datos.productos[0].unidad))).toEqual(['Productos, registro 1: "unidad" falta o es inválido.']);
   });
 
   it('checks employees and their shifts', () => {

@@ -10,7 +10,7 @@ import {
   validarOperacion,
   validarProveedor,
   type OperacionForm,
-  productoFormDesde, productoVacio, validarCategoria, TIPOS_RAPIDOS, validarMovimiento, validarProducto, validarVenta, type MovimientoForm, type PromoForm } from './validar';
+  productoFormDesde, productoVacio, validarCategoria, TIPOS_RAPIDOS, validarMovimiento, validarProducto, validarVenta, type DatosProducto, type MovimientoForm, type PromoForm } from './validar';
 
 // A product form with a supplier and a category chosen, the only way to save one.
 const vacio = () => ({ ...productoVacio(), proveedorId: 'pv', categoriaId: 'c' });
@@ -80,6 +80,14 @@ describe('validarProducto', () => {
     });
   });
 
+  it('sells by unit unless chosen by weight, and nothing else', () => {
+    expect(productoVacio().unidad).toBe('u');
+    const queso = { ...vacio(), nombre: 'Queso', precioVenta: '12000' };
+    expect(validarProducto({ ...queso, unidad: 'kg' })).toMatchObject({ ok: true, datos: { unidad: 'kg' } });
+    // Not offered by the form, but old free-text units must not get through.
+    expect(validarProducto({ ...queso, unidad: 'frasco' as never })).toEqual({ ok: false, errores: { unidad: 'Elegí unidad o peso' } });
+  });
+
   it('takes an optional cost, zero included', () => {
     const vino = { ...vacio(), nombre: 'Vino', precioVenta: '2000' };
     expect(validarProducto({ ...vino, costo: '0' })).toMatchObject({ ok: true, datos: { costo: 0 } });
@@ -90,7 +98,7 @@ describe('validarProducto', () => {
 });
 
 describe('avisosProducto', () => {
-  const datos = { nombre: 'Vino', unidad: 'u', stockMinimo: 0, precioVenta: 1000, activo: true, proveedorId: 'pv', categoriaId: 'c' };
+  const datos: DatosProducto = { nombre: 'Vino', unidad: 'u', stockMinimo: 0, precioVenta: 1000, activo: true, proveedorId: 'pv', categoriaId: 'c' };
 
   it('warns when the cost is over the sale price, without blocking the save', () => {
     const v = validarProducto({ ...vacio(), nombre: 'Vino', costo: '1500', precioVenta: '1000' });

@@ -5,6 +5,7 @@
   import { formatNumero, formatPesos, parsePesos } from '../lib/money';
   import { buscarPorNombre } from '../lib/texto';
   import type { Ediciones } from '../pwa/ediciones';
+  import { porPeso } from './logic';
   import { precioSeparado } from './promos';
   import { borrarPromo, guardarPromo, listarProductos, listarPromos, obtenerPromo, PromoEnVentas, ventasConPromo } from './repo';
   import type { ComponentePromo, Producto, Promo } from './types';
@@ -29,7 +30,8 @@
   let agregarInput: HTMLInputElement | undefined = $state();
 
   const porId = $derived(new Map(productos.map((p) => [p.id, p])));
-  const activos = $derived(productos.filter((p) => p.activo));
+  // Promos only take products sold by unit.
+  const activos = $derived(productos.filter((p) => p.activo && !porPeso(p)));
   const v = $derived(validarPromo(form, otrosNombres));
   const errores = $derived(intentado && !v.ok ? describirErrores(v.errores, ETIQUETAS_PROMO) : '');
   // Live comparison with the components whose quantity is valid so far.
@@ -70,6 +72,12 @@
   function agregar(ev: SubmitEvent) {
     ev.preventDefault();
     const p = buscarPorNombre(activos, agregarTexto);
+    const pesado = p ? undefined : buscarPorNombre(productos.filter((x) => x.activo && porPeso(x)), agregarTexto);
+    if (pesado) {
+      agregarError = `"${pesado.nombre}" se vende por peso: las promos solo llevan productos por unidad.`;
+      agregarInput?.focus();
+      return;
+    }
     if (!p) {
       agregarError = agregarTexto.trim()
         ? `No hay un único producto activo que coincida con "${agregarTexto.trim()}". Elegilo de la lista o escribí más.`

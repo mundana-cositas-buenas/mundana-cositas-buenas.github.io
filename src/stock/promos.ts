@@ -18,13 +18,17 @@ export function agregarComponente(cs: readonly ComponentePromo[], nuevo: Compone
   return cs.map((c, j) => (j === i ? { ...c, cantidad: redondear(c.cantidad + nuevo.cantidad) } : c));
 }
 
-/** Why the promo can't be sold now (undefined if it can): a component deleted or deactivated. */
+/**
+ * Why the promo can't be sold now (undefined if it can): a component deleted, sold by weight
+ * (promos only take products sold by unit) or deactivated.
+ */
 export function problemaPromo(promo: Pick<Promo, 'componentes'>, productos: ReadonlyMap<string, Producto>): string | undefined {
   if (!promo.componentes.length) return 'No tiene productos';
   const inactivos: string[] = [];
   for (const c of promo.componentes) {
     const p = productos.get(c.productoId);
     if (!p) return 'Incluye un producto que ya no existe';
+    if (p.unidad === 'kg') return `Incluye un producto que se vende por peso: ${p.nombre}`;
     if (!p.activo) inactivos.push(p.nombre);
   }
   if (!inactivos.length) return undefined;

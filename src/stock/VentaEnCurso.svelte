@@ -12,6 +12,7 @@
   import { formatNumero, formatPesos } from '../lib/money';
   import { buscarPorNombre } from '../lib/texto';
   import type { Ediciones } from '../pwa/ediciones';
+  import { porPeso } from './logic';
   import { detalleComponentes, nombreEnVenta, problemaPromo } from './promos';
   import { registrarVenta } from './repo';
   import ElegirProductos from './ElegirProductos.svelte';
@@ -66,6 +67,8 @@
   const elegido = $derived(buscarPorNombre(opciones, productoTexto));
   const producto = $derived(elegido?.producto);
   const promo = $derived(elegido?.promo);
+  // The quantity of a product sold by weight is typed in grams.
+  const pesado = $derived(!!producto && porPeso(producto));
   const v = $derived(validarVenta(borrador));
   const t = $derived(totalesEnCurso(borrador.lineas, v.ok ? v.datos.descuentoPct : 0, borrador.promos));
   const vacia = $derived(!borrador.lineas.length && !borrador.promos.length);
@@ -78,7 +81,8 @@
     untrack(() => {
       borrador.lineas = borrador.lineas.flatMap((l) => {
         const p = productosAhora.get(l.producto.id);
-        return p?.activo && p.precioVenta !== undefined ? [{ ...l, producto: p }] : [];
+        // A product that changed unit since would reinterpret the quantity: drop its line.
+        return p?.activo && p.precioVenta !== undefined && p.unidad === l.producto.unidad ? [{ ...l, producto: p }] : [];
       });
       borrador.promos = borrador.promos.flatMap((l) => {
         const p = promosAhora.get(l.promo.id);
@@ -112,14 +116,17 @@
     productoInput?.focus();
   }
 
-  // From the dialog: one more unit each click (the dialog keeps the focus).
-  function elegirProducto(p: Producto) {
-    const r = leerLinea(p, p.nombre, '');
-    if (!r.ok) error = r.error;
-    else {
-      borrador.lineas = agregarLinea(borrador.lineas, r.linea);
-      error = '';
+  // From the dialog: one more unit each click, or the grams typed there (the dialog keeps the focus).
+  // A weight error is shown in the dialog, where the grams are typed.
+  function elegirProducto(p: Producto, gramos?: string): string | undefined {
+    const r = leerLinea(p, p.nombre, gramos ?? '');
+    if (!r.ok) {
+      if (gramos === undefined) error = r.error;
+      return r.error;
     }
+    borrador.lineas = agregarLinea(borrador.lineas, r.linea);
+    error = '';
+    return undefined;
   }
 
   function elegirPromo(p: Promo) {
@@ -210,15 +217,15 @@
       class="num corto"
       inputmode="decimal"
       bind:value={cantidad}
-      placeholder="1"
-      aria-label="Cantidad"
-      title="Vacío = 1"
+      placeholder={pesado ? 'g' : '1'}
+      aria-label={pesado ? 'Peso en gramos' : 'Cantidad'}
+      title={pesado ? 'Peso en gramos (lo que marca la balanza)' : 'Vacío = 1'}
     />
     <button type="submit" class="secundario">Agregar</button>
     <span class="muted">
       {#if producto}
         {producto.nombre}:
-        {#if producto.precioVenta === undefined}<span class="aviso">Sin precio</span>{:else}{formatPesos(producto.precioVenta)}{/if}
+        {#if producto.precioVenta === undefined}<span class="aviso">Sin precio</span>{:else}{formatPesos(producto.precioVenta)}{#if pesado}&nbsp;/kg{/if}{/if}
         · stock {formatNumero(stock.get(producto.id) ?? 0)} {producto.unidad}
       {:else if promo}
         {formatPesos(promo.precio)} · {detalleComponentes(promo.componentes, porId)}
@@ -254,7 +261,7 @@
           <tr>
             <td>{l.producto.nombre}</td>
             <td class="num">{formatNumero(l.cantidad)} {l.producto.unidad}</td>
-            <td class="num">{formatPesos(l.producto.precioVenta ?? 0)}</td>
+            <td class="num">{formatPesos(l.producto.precioVenta ?? 0)}{#if porPeso(l.producto)}&nbsp;/kg{/if}</td>
             <td class="num">{formatPesos(importe(l.cantidad, l.producto.precioVenta ?? 0))}</td>
             <td class="acciones">
               <button type="button" class="secundario" title="Quitar" aria-label="Quitar {l.producto.nombre}" onclick={() => quitar(l.producto.id)}>

@@ -2,6 +2,7 @@
   import { tick } from 'svelte';
   import { describirErrores, type Errores } from '../lib/campos';
   import { formatNumero } from '../lib/money';
+  import { UNIDADES_VENTA } from './logic';
   import type { Categoria, Producto, Proveedor } from './types';
   import { avisosProducto, ETIQUETAS_PRODUCTO, productoFormDesde, productoVacio, validarProducto, type DatosProducto, type ProductoForm } from './validar';
 
@@ -111,7 +112,13 @@
       {/each}
     </select>
   </td>
-  <td><input class="corto" bind:value={form.unidad} placeholder="u" aria-label="Unidad" /></td>
+  <td>
+    <select bind:value={form.unidad} aria-label="Se vende por" aria-invalid={!!errores.unidad} title={errores.unidad}>
+      {#each UNIDADES_VENTA as u (u.id)}
+        <option value={u.id}>{u.nombre}</option>
+      {/each}
+    </select>
+  </td>
   <td class="num muted">{stock === undefined ? '' : formatNumero(stock)}</td>
   <td class="num">
     <input

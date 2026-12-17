@@ -27,6 +27,7 @@ import {
   contarMovimientos,
   guardarProducto,
   guardarPromo,
+  PesoEnPromos,
   listarMovimientos,
   listarProductos,
   listarPromos,
@@ -36,6 +37,7 @@ import {
   ProductoEnVentas,
   PromoEnVentas,
   promosConProducto,
+  obtenerProducto,
   registrarMovimiento,
   registrarVenta,
   stockActualDe,
@@ -43,6 +45,7 @@ import {
   ventasConPromo,
 } from './repo';
 import type { Producto, Promo, Proveedor } from './types';
+import { totalesDe } from './ventas';
 
 let n = 0;
 const open: DB[] = [];
@@ -391,6 +394,38 @@ describe('promos', () => {
     await expect(vender(combo.id)).rejects.toThrow('incluye un producto desactivado: ensalada');
     expect(await listarVentas(db)).toEqual([]);
     expect(await listarMovimientos(db)).toEqual([]);
+  });
+
+  it('keeps products sold by weight out of promos', async () => {
+    const { db, jugo, ensalada, combo } = await preparar();
+    // A product in a promo can't switch to weight; nothing is saved.
+    const e = await guardarProducto(db, { ...ensalada, unidad: 'kg' }).catch((x: unknown) => x);
+    expect(e).toBeInstanceOf(PesoEnPromos);
+    expect((e as PesoEnPromos).promos).toEqual(['Combo']);
+    expect((await obtenerProducto(db, ensalada.id))?.unidad).toBe('u');
+    // A product by weight can't go into a promo.
+    const queso = await guardarProducto(db, { ...conPrecio('queso', 1000000), unidad: 'kg' });
+    await expect(guardarPromo(db, nuevaPromo('Picada', 1, [{ productoId: queso.id, cantidad: 0.2 }]))).rejects.toThrow('se vende por peso');
+    expect((await listarPromos(db)).map((p) => p.nombre)).toEqual(['Combo']);
+    // A promo that has one anyway (e.g. written before the check) can't be sold.
+    await db.put('promos', { ...combo, componentes: [...combo.componentes, { productoId: queso.id, cantidad: 0.2 }] });
+    await expect(registrarVenta(db, [], { descuentoPct: 0 }, new Date(), [{ promoId: combo.id, cantidad: 1 }])).rejects.toThrow(
+      'incluye un producto que se vende por peso: queso',
+    );
+    expect(await listarVentas(db)).toEqual([]);
+    // Out of every promo, a product can switch to weight.
+    await guardarPromo(db, { ...combo, componentes: [{ productoId: jugo.id, cantidad: 1 }] });
+    expect((await guardarProducto(db, { ...ensalada, unidad: 'kg' })).unidad).toBe('kg');
+  });
+
+  it('sells a product by weight: the quantity is kg, at its price per kg', async () => {
+    const db = await fresh();
+    const queso = await guardarProducto(db, { ...conPrecio('queso', 1000000), unidad: 'kg' });
+    await registrarMovimiento(db, queso.id, { tipo: 'entrada', cantidad: 2.5 });
+    const r = await registrarVenta(db, [{ productoId: queso.id, cantidad: 0.35 }], { descuentoPct: 0 });
+    expect(r.lineas.map((m) => [m.cantidad, m.precioUnitario])).toEqual([[0.35, 1000000]]);
+    expect(totalesDe(r).total).toBe(350000);
+    expect((await stockActualDe(db)).get(queso.id)).toBe(2.15);
   });
 
   it('blocks deleting a product that is in a promo, and a promo that was sold', async () => {

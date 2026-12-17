@@ -1,12 +1,18 @@
 import type { Registro } from '../lib/db';
 import type { Centavos } from '../lib/money';
 
+/**
+ * How a product is sold: by unit, or by weight. For a 'kg' product the stock, its movements, the
+ * minimum, the cost and the sale price are all per kg; only the sale form asks for grams.
+ */
+export type UnidadVenta = 'u' | 'kg';
+
 export interface Producto extends Registro {
   nombre: string;
-  unidad: string; // free text: "botella", "kg", "paquete"
+  unidad: UnidadVenta; // products from before IndexedDB v10 / backup v9 had free text: they became 'u'
   stockMinimo: number;
-  costo?: Centavos; // per unit, typed by hand
-  precioVenta?: Centavos;
+  costo?: Centavos; // per unit (per kg if sold by weight), typed by hand
+  precioVenta?: Centavos; // likewise per unit or per kg
   activo: boolean;
   proveedorId?: string; // required by validarProducto; older products have none ("Sin proveedor")
   categoriaId?: string; // required by validarProducto; older products have none ("Sin categoría")
