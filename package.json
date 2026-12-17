@@ -1,7 +1,7 @@
 {
   "name": "mundana",
   "private": true,
-  "version": "26.11.101",
+  "version": "26.12.1700",
   "type": "module",
   "scripts": {
     "dev": "vite",
